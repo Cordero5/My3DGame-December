@@ -32,14 +32,14 @@ public class OceanBuilder : MonoBehaviour
         beach.name = "Beach";
         beach.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
         beach.transform.position = new Vector3(0, 0, 0);
-        beach.GetComponent<Renderer>().material.color = new Color(0.94f, 0.88f, 0.6f); // sand
+        SetColor(beach.GetComponent<Renderer>(), new Color(0.94f, 0.88f, 0.6f)); // sand
 
         // A lighter wet-sand strip toward the water for depth.
         GameObject wet = GameObject.CreatePrimitive(PrimitiveType.Plane);
         wet.name = "WetSand";
         wet.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
         wet.transform.position = new Vector3(0, 0.01f, -1f);
-        wet.GetComponent<Renderer>().material.color = new Color(0.82f, 0.74f, 0.52f);
+        SetColor(wet.GetComponent<Renderer>(), new Color(0.82f, 0.74f, 0.52f));
     }
 
     void BuildOcean()
@@ -48,14 +48,14 @@ public class OceanBuilder : MonoBehaviour
         ocean.name = "Ocean";
         ocean.transform.localScale = new Vector3(beachSize.x * 1.5f / 10f, 1, beachSize.y * 1.5f / 10f);
         ocean.transform.position = new Vector3(0, -0.2f, beachSize.y * 0.3f);
-        ocean.GetComponent<Renderer>().material.color = new Color(0.1f, 0.45f, 0.6f); // ocean blue
+        SetColor(ocean.GetComponent<Renderer>(), new Color(0.1f, 0.45f, 0.6f)); // ocean blue
 
         // Shallow-water band right at the shoreline (lighter blue).
         GameObject shallow = GameObject.CreatePrimitive(PrimitiveType.Plane);
         shallow.name = "ShallowWater";
         shallow.transform.localScale = new Vector3(beachSize.x / 10f, 1, 3f);
         shallow.transform.position = new Vector3(0, -0.05f, beachSize.y * 0.5f - 2f);
-        shallow.GetComponent<Renderer>().material.color = new Color(0.35f, 0.7f, 0.8f);
+        SetColor(shallow.GetComponent<Renderer>(), new Color(0.35f, 0.7f, 0.8f));
     }
 
     void SpawnPlayer()
@@ -155,6 +155,15 @@ public class OceanBuilder : MonoBehaviour
         else UnityEngine.Object.DestroyImmediate(c);
     }
 
+    // Assigns a colored material without touching the .material getter, which
+    // auto-instantiates a per-object copy and leaks materials in edit mode.
+    public static void SetColor(Renderer renderer, Color color)
+    {
+        var mat = new Material(renderer.sharedMaterial);
+        mat.color = color;
+        renderer.sharedMaterial = mat;
+    }
+
     static GameObject Part(string name, PrimitiveType type, Transform parent,
         Vector3 pos, Vector3 scale, Color color)
     {
@@ -164,7 +173,7 @@ public class OceanBuilder : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
-        go.GetComponent<Renderer>().material.color = color;
+        SetColor(go.GetComponent<Renderer>(), color);
         return go;
     }
 
@@ -317,7 +326,7 @@ public class OceanBuilder : MonoBehaviour
                 Random.Range(-area.x / 2f + 3f, area.x / 2f - 3f),
                 0.3f,
                 Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
-            rock.GetComponent<Renderer>().material.color = new Color(0.45f, 0.45f, 0.5f);
+            SetColor(rock.GetComponent<Renderer>(), new Color(0.45f, 0.45f, 0.5f));
             rock.AddComponent<Obstacle>();
         }
 
@@ -333,7 +342,7 @@ public class OceanBuilder : MonoBehaviour
                 0.8f,
                 Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
             Color coralColor = i % 2 == 0 ? new Color(1f, 0.45f, 0.6f) : new Color(1f, 0.6f, 0.25f);
-            coral.GetComponent<Renderer>().material.color = coralColor;
+            SetColor(coral.GetComponent<Renderer>(), coralColor);
             Part("CoralTip", PrimitiveType.Sphere, coral.transform, new Vector3(0, 0.8f, 0), new Vector3(0.4f, 0.4f, 0.4f), coralColor);
             coral.AddComponent<Obstacle>();
         }
@@ -349,7 +358,7 @@ public class OceanBuilder : MonoBehaviour
                 Random.Range(-area.x / 2f, area.x / 2f),
                 0.8f,
                 Random.Range(-area.y / 2f, area.y / 2f));
-            grass.GetComponent<Renderer>().material.color = new Color(0.2f, 0.6f, 0.25f);
+            SetColor(grass.GetComponent<Renderer>(), new Color(0.2f, 0.6f, 0.25f));
             KillCollider(grass);
         }
 
