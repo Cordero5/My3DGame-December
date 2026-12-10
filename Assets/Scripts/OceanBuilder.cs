@@ -1,0 +1,393 @@
+using UnityEngine;
+
+// Runtime builder (and shared static helpers) that constructs the Ocean Saver world.
+// The static helpers are also used by the editor "Build Hierarchy" tool so the
+// scene you save always matches what plays at runtime.
+public class OceanBuilder : MonoBehaviour
+{
+    public GameObject playerPrefab;
+    public GameObject bottlePrefab;
+    public GameObject binPrefab;
+    public GameObject hudPrefab;
+    public int bottleCount = 15;
+    public int obstacleCount = 10;
+    public Vector2 beachSize = new Vector2(60, 60);
+
+    void Start()
+    {
+        BuildBeach();
+        BuildOcean();
+        SpawnPlayer();
+        SpawnBin();
+        SpawnCraftingStation();
+        SpawnObstaclesAndDecor();
+        SpawnBottles();
+        SpawnGameManagerAndMenu();
+        SpawnHUD();
+    }
+
+    void BuildBeach()
+    {
+        GameObject beach = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        beach.name = "Beach";
+        beach.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
+        beach.transform.position = new Vector3(0, 0, 0);
+        beach.GetComponent<Renderer>().material.color = new Color(0.94f, 0.88f, 0.6f); // sand
+
+        // A lighter wet-sand strip toward the water for depth.
+        GameObject wet = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        wet.name = "WetSand";
+        wet.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
+        wet.transform.position = new Vector3(0, 0.01f, -1f);
+        wet.GetComponent<Renderer>().material.color = new Color(0.82f, 0.74f, 0.52f);
+    }
+
+    void BuildOcean()
+    {
+        GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ocean.name = "Ocean";
+        ocean.transform.localScale = new Vector3(beachSize.x * 1.5f / 10f, 1, beachSize.y * 1.5f / 10f);
+        ocean.transform.position = new Vector3(0, -0.2f, beachSize.y * 0.3f);
+        ocean.GetComponent<Renderer>().material.color = new Color(0.1f, 0.45f, 0.6f); // ocean blue
+
+        // Shallow-water band right at the shoreline (lighter blue).
+        GameObject shallow = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        shallow.name = "ShallowWater";
+        shallow.transform.localScale = new Vector3(beachSize.x / 10f, 1, 3f);
+        shallow.transform.position = new Vector3(0, -0.05f, beachSize.y * 0.5f - 2f);
+        shallow.GetComponent<Renderer>().material.color = new Color(0.35f, 0.7f, 0.8f);
+    }
+
+    void SpawnPlayer()
+    {
+        GameObject player;
+        if (playerPrefab != null)
+        {
+            player = Instantiate(playerPrefab, new Vector3(0, 1, -5), Quaternion.identity);
+        }
+        else
+        {
+            player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            player.name = "Player";
+            player.transform.position = new Vector3(0, 1, -5);
+            player.transform.localScale = new Vector3(1, 1.8f, 1);
+        }
+        player.tag = "Player";
+        if (player.GetComponent<CharacterController>() == null)
+            player.AddComponent<CharacterController>();
+        var pc = player.GetComponent<PlayerController>();
+        if (pc == null) pc = player.AddComponent<PlayerController>();
+        // PlayerController.Start() builds the robot visuals and its hand at Play time.
+        pc.holdOffset = new Vector3(0, 0, 0.15f);
+    }
+
+    void SpawnBin()
+    {
+        BuildBin(transform, WasteType.Plastic, "Blue Bin (Plastic)", new Color(0.15f, 0.4f, 0.9f),
+            new Vector3(beachSize.x / 2f - 4f - 0f, 0, beachSize.y / 2f - 4f));
+        BuildBin(transform, WasteType.Paper, "Green Bin (Paper)", new Color(0.2f, 0.7f, 0.25f),
+            new Vector3(beachSize.x / 2f - 4f - 2f, 0, beachSize.y / 2f - 4f));
+        BuildBin(transform, WasteType.Metal, "Yellow Bin (Metal)", new Color(0.95f, 0.8f, 0.15f),
+            new Vector3(beachSize.x / 2f - 4f - 4f, 0, beachSize.y / 2f - 4f));
+    }
+
+    void SpawnCraftingStation()
+    {
+        BuildCraftingStation(transform, new Vector3(-beachSize.x / 2f + 4f, 0, beachSize.y / 2f - 4f));
+    }
+
+    void SpawnGameManagerAndMenu()
+    {
+        if (GameManager.instance == null)
+        {
+            var gmGO = new GameObject("GameManager");
+            gmGO.AddComponent<GameManager>();
+        }
+        GameManager.instance.totalTrash = bottleCount;
+        GameManager.instance.bottlesRemaining = bottleCount;
+        GameManager.instance.onProgressChanged?.Invoke(0, bottleCount);
+
+        var menuGO = new GameObject("MainMenu");
+        menuGO.AddComponent<MainMenu>();
+    }
+
+    void SpawnObstaclesAndDecor()
+    {
+        BuildDecor(transform, obstacleCount, beachSize);
+    }
+
+    void SpawnBottles()
+    {
+        for (int i = 0; i < bottleCount; i++)
+        {
+            GameObject bottle = BuildTrash(transform, i);
+            bottle.transform.position = new Vector3(
+                Random.Range(-beachSize.x / 2f, beachSize.x / 2f),
+                0,
+                Random.Range(-beachSize.y / 2f, beachSize.y / 2f));
+        }
+
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.bottlesRemaining = bottleCount;
+            GameManager.instance.totalTrash = bottleCount;
+        }
+    }
+
+    void SpawnHUD()
+    {
+        if (hudPrefab != null)
+        {
+            Instantiate(hudPrefab);
+            return;
+        }
+        var hudGO = new GameObject("HUD");
+        hudGO.AddComponent<HUD>();
+    }
+
+    // ----- Shared static builders (used by the editor "Build Hierarchy" tool too) -----
+
+    static void KillCollider(GameObject g)
+    {
+        var c = g.GetComponent<Collider>();
+        if (c == null) return;
+        if (Application.isPlaying) Destroy(c);
+        else UnityEngine.Object.DestroyImmediate(c);
+    }
+
+    static GameObject Part(string name, PrimitiveType type, Transform parent,
+        Vector3 pos, Vector3 scale, Color color)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        KillCollider(go);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().material.color = color;
+        return go;
+    }
+
+    static Color Shade(Color c, float amt) =>
+        new Color(Mathf.Clamp01(c.r + amt), Mathf.Clamp01(c.g + amt), Mathf.Clamp01(c.b + amt));
+
+    // Builds the little robot. Hides the capsule and returns the pickup hand transform.
+    public static Transform BuildRobot(Transform root)
+    {
+        var visual = new GameObject("Robot");
+        visual.transform.SetParent(root, false);
+        var cap = root.GetComponent<Renderer>();
+        if (cap != null) cap.enabled = false;
+
+        Color white = new Color(0.92f, 0.93f, 0.96f);
+        Color dark = new Color(0.30f, 0.33f, 0.40f);
+        Color cyan = new Color(0.15f, 0.7f, 0.85f);
+        Color eye = new Color(0.25f, 0.9f, 1f);
+
+        Part("LeftLeg", PrimitiveType.Capsule, visual.transform, new Vector3(-0.2f, -0.9f, 0), new Vector3(0.26f, 0.8f, 0.26f), dark);
+        Part("RightLeg", PrimitiveType.Capsule, visual.transform, new Vector3(0.2f, -0.9f, 0), new Vector3(0.26f, 0.8f, 0.26f), dark);
+        Part("LeftFoot", PrimitiveType.Cube, visual.transform, new Vector3(-0.2f, -1.32f, 0.08f), new Vector3(0.3f, 0.16f, 0.5f), dark);
+        Part("RightFoot", PrimitiveType.Cube, visual.transform, new Vector3(0.2f, -1.32f, 0.08f), new Vector3(0.3f, 0.16f, 0.5f), dark);
+        Part("Torso", PrimitiveType.Cube, visual.transform, new Vector3(0, -0.15f, 0), new Vector3(0.5f, 0.55f, 0.4f), white);
+        Part("ChestPanel", PrimitiveType.Cube, visual.transform, new Vector3(0, -0.05f, 0.2f), new Vector3(0.3f, 0.3f, 0.05f), cyan);
+        Part("BellyLight", PrimitiveType.Sphere, visual.transform, new Vector3(0, -0.32f, 0.2f), new Vector3(0.12f, 0.12f, 0.12f), eye);
+        Part("LeftShoulder", PrimitiveType.Sphere, visual.transform, new Vector3(-0.32f, 0.12f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
+        Part("RightShoulder", PrimitiveType.Sphere, visual.transform, new Vector3(0.32f, 0.12f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
+        Part("LeftArm", PrimitiveType.Capsule, visual.transform, new Vector3(-0.42f, -0.12f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
+        Part("RightArm", PrimitiveType.Capsule, visual.transform, new Vector3(0.42f, -0.12f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
+        Part("LeftHand", PrimitiveType.Sphere, visual.transform, new Vector3(-0.44f, -0.36f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
+        Part("RightHandMesh", PrimitiveType.Sphere, visual.transform, new Vector3(0.44f, -0.36f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
+        Part("Neck", PrimitiveType.Cylinder, visual.transform, new Vector3(0, 0.2f, 0), new Vector3(0.2f, 0.12f, 0.2f), dark);
+        Part("Head", PrimitiveType.Cube, visual.transform, new Vector3(0, 0.4f, 0), new Vector3(0.44f, 0.4f, 0.4f), white);
+        Part("Screen", PrimitiveType.Cube, visual.transform, new Vector3(0, 0.4f, 0.2f), new Vector3(0.34f, 0.22f, 0.04f), dark);
+        Part("EyeL", PrimitiveType.Sphere, visual.transform, new Vector3(-0.08f, 0.43f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("EyeR", PrimitiveType.Sphere, visual.transform, new Vector3(0.08f, 0.43f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("Antenna", PrimitiveType.Cylinder, visual.transform, new Vector3(0, 0.72f, 0), new Vector3(0.04f, 0.24f, 0.04f), dark);
+        Part("AntennaTip", PrimitiveType.Sphere, visual.transform, new Vector3(0, 0.86f, 0), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("EarL", PrimitiveType.Cylinder, visual.transform, new Vector3(-0.23f, 0.4f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
+        Part("EarR", PrimitiveType.Cylinder, visual.transform, new Vector3(0.23f, 0.4f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
+
+        var handGO = new GameObject("RightHand");
+        handGO.transform.SetParent(visual.transform, false);
+        handGO.transform.localPosition = new Vector3(0.44f, -0.36f, 0.14f);
+        return handGO.transform;
+    }
+
+    // One distinct item per waste type: plastic bottle, crumpled paper, metal can.
+    public static GameObject BuildTrash(Transform parent, int i)
+    {
+        WasteType t = (WasteType)(i % 3);
+        var go = new GameObject(t + " Trash");
+        go.transform.SetParent(parent, false);
+        go.tag = "Bottle";
+
+        var bs = go.AddComponent<Bottle>();
+        bs.wasteType = t;
+        var col = go.AddComponent<BoxCollider>();
+        col.isTrigger = true;
+        col.size = new Vector3(0.6f, 0.7f, 0.6f);
+        col.center = new Vector3(0, 0.35f, 0);
+
+        Color blue = new Color(0.45f, 0.72f, 0.95f);
+        Color capBlue = new Color(0.2f, 0.45f, 0.9f);
+        Color paper = new Color(0.85f, 0.95f, 0.8f);
+        Color mint = new Color(0.6f, 0.85f, 0.7f);
+        Color silver = new Color(0.8f, 0.82f, 0.86f);
+        Color silverTop = new Color(0.92f, 0.94f, 0.97f);
+        Color gold = new Color(0.95f, 0.78f, 0.2f);
+
+        switch (t)
+        {
+            case WasteType.Plastic:
+                Part("Body", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.3f, 0), new Vector3(0.16f, 0.5f, 0.16f), blue);
+                Part("Label", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.26f, 0), new Vector3(0.17f, 0.14f, 0.17f), new Color(0.95f, 0.95f, 0.95f));
+                Part("Neck", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.56f, 0), new Vector3(0.08f, 0.06f, 0.08f), capBlue);
+                Part("Cap", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.6f, 0), new Vector3(0.14f, 0.08f, 0.14f), capBlue);
+                break;
+            case WasteType.Paper:
+                var cr1 = Part("Crumple", PrimitiveType.Cube, go.transform, new Vector3(0, 0.3f, 0), new Vector3(0.34f, 0.24f, 0.38f), paper);
+                cr1.transform.localEulerAngles = new Vector3(10f, 25f, -8f);
+                var cr2 = Part("Crumple2", PrimitiveType.Cube, go.transform, new Vector3(0.08f, 0.34f, 0.05f), new Vector3(0.2f, 0.18f, 0.24f), mint);
+                cr2.transform.localEulerAngles = new Vector3(-15f, 40f, 20f);
+                break;
+            case WasteType.Metal:
+                Part("Can", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.32f, 0), new Vector3(0.22f, 0.42f, 0.22f), silver);
+                Part("CanBand", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.32f, 0), new Vector3(0.235f, 0.12f, 0.235f), gold);
+                Part("CanTop", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.56f, 0), new Vector3(0.2f, 0.04f, 0.2f), silverTop);
+                Part("Tab", PrimitiveType.Cube, go.transform, new Vector3(0.05f, 0.58f, 0), new Vector3(0.09f, 0.03f, 0.05f), gold);
+                break;
+        }
+        return go;
+    }
+
+    // A bin with a rim, a dark opening, a label stripe and little feet.
+    public static void BuildBin(Transform parent, WasteType type, string name, Color color, Vector3 pos)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, 0f, pos.z);
+
+        Part("Body", PrimitiveType.Cube, go.transform, new Vector3(0, 0.55f, 0), new Vector3(1.4f, 1.1f, 1.4f), color);
+        Part("Rim", PrimitiveType.Cube, go.transform, new Vector3(0, 1.12f, 0), new Vector3(1.5f, 0.14f, 1.5f), Shade(color, -0.15f));
+        Part("Opening", PrimitiveType.Cube, go.transform, new Vector3(0, 1.06f, 0), new Vector3(1.1f, 0.1f, 1.1f), new Color(0.05f, 0.05f, 0.08f));
+        Part("Stripe", PrimitiveType.Cube, go.transform, new Vector3(0, 0.55f, 0.72f), new Vector3(0.9f, 0.35f, 0.05f), new Color(1f, 1f, 1f, 0.85f));
+        Part("FootL", PrimitiveType.Cube, go.transform, new Vector3(-0.5f, 0.05f, -0.5f), new Vector3(0.3f, 0.1f, 0.3f), Shade(color, -0.2f));
+        Part("FootR", PrimitiveType.Cube, go.transform, new Vector3(0.5f, 0.05f, 0.5f), new Vector3(0.3f, 0.1f, 0.3f), Shade(color, -0.2f));
+
+        var tc = go.AddComponent<BoxCollider>();
+        tc.isTrigger = true;
+        tc.size = new Vector3(1.8f, 1.4f, 1.8f);
+        tc.center = new Vector3(0, 0.7f, 0);
+        var rb = go.AddComponent<RecyclingBin>();
+        rb.acceptedWasteType = type;
+    }
+
+    // A wooden workbench with a glowing "reuse" light and a sign.
+    public static void BuildCraftingStation(Transform parent, Vector3 pos)
+    {
+        var go = new GameObject("Crafting Station");
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, 0f, pos.z);
+
+        Part("Base", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.25f, 0), new Vector3(2f, 0.5f, 2f), new Color(0.5f, 0.32f, 0.16f));
+        Part("Top", PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.6f, 0), new Vector3(1.7f, 0.2f, 1.7f), new Color(0.65f, 0.45f, 0.25f));
+        Part("ReuseLight", PrimitiveType.Sphere, go.transform, new Vector3(0, 0.85f, 0), new Vector3(0.25f, 0.25f, 0.25f), new Color(0.2f, 0.85f, 0.6f));
+        Part("SignPost", PrimitiveType.Cube, go.transform, new Vector3(0.8f, 1.2f, 0.8f), new Vector3(0.1f, 1.6f, 0.1f), new Color(0.5f, 0.32f, 0.16f));
+        Part("SignPanel", PrimitiveType.Cube, go.transform, new Vector3(0.8f, 1.9f, 0.8f), new Vector3(0.9f, 0.5f, 0.06f), new Color(0.95f, 0.9f, 0.7f));
+
+        var tc = go.AddComponent<BoxCollider>();
+        tc.isTrigger = true;
+        tc.size = new Vector3(2.6f, 2.2f, 2.6f);
+        tc.center = new Vector3(0, 1.1f, 0);
+        go.AddComponent<CraftingStation>();
+    }
+
+    // Rocks + coral (hurt the player) and beach decor: grass, shells, starfish, driftwood.
+    public static void BuildDecor(Transform parent, int count, Vector2 area)
+    {
+        // Rocks (solid, hurt)
+        for (int i = 0; i < count; i++)
+        {
+            var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            rock.name = "Rock";
+            rock.transform.SetParent(parent, false);
+            float s = Random.Range(0.8f, 1.6f);
+            rock.transform.localScale = new Vector3(s, s * 0.7f, s);
+            rock.transform.position = new Vector3(
+                Random.Range(-area.x / 2f + 3f, area.x / 2f - 3f),
+                0.3f,
+                Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
+            rock.GetComponent<Renderer>().material.color = new Color(0.45f, 0.45f, 0.5f);
+            rock.AddComponent<Obstacle>();
+        }
+
+        // Coral (solid, hurt) - cylinder with a rounded tip
+        for (int i = 0; i < count; i++)
+        {
+            var coral = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            coral.name = "Coral";
+            coral.transform.SetParent(parent, false);
+            coral.transform.localScale = new Vector3(0.5f, 1.6f, 0.5f);
+            coral.transform.position = new Vector3(
+                Random.Range(-area.x / 2f + 3f, area.x / 2f - 3f),
+                0.8f,
+                Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
+            Color coralColor = i % 2 == 0 ? new Color(1f, 0.45f, 0.6f) : new Color(1f, 0.6f, 0.25f);
+            coral.GetComponent<Renderer>().material.color = coralColor;
+            Part("CoralTip", PrimitiveType.Sphere, coral.transform, new Vector3(0, 0.8f, 0), new Vector3(0.4f, 0.4f, 0.4f), coralColor);
+            coral.AddComponent<Obstacle>();
+        }
+
+        // Beach grass (decor, no collider) - thin green blades
+        for (int i = 0; i < count * 2; i++)
+        {
+            var grass = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            grass.name = "BeachGrass";
+            grass.transform.SetParent(parent, false);
+            grass.transform.localScale = new Vector3(0.12f, Random.Range(1.2f, 2.2f), 0.12f);
+            grass.transform.position = new Vector3(
+                Random.Range(-area.x / 2f, area.x / 2f),
+                0.8f,
+                Random.Range(-area.y / 2f, area.y / 2f));
+            grass.GetComponent<Renderer>().material.color = new Color(0.2f, 0.6f, 0.25f);
+            KillCollider(grass);
+        }
+
+        // Shells (decor) - small flattened spheres
+        for (int i = 0; i < count; i++)
+        {
+            Color shellColor = i % 2 == 0 ? new Color(0.95f, 0.9f, 0.85f) : new Color(0.95f, 0.7f, 0.75f);
+            Part("Shell", PrimitiveType.Sphere, parent, new Vector3(
+                Random.Range(-area.x / 2f, area.x / 2f), 0.06f, Random.Range(-area.y / 2f, area.y / 2f)),
+                new Vector3(0.3f, 0.12f, 0.3f), shellColor);
+        }
+
+        // Starfish (decor) - a small flattened cross
+        for (int i = 0; i < 5; i++)
+        {
+            var star = new GameObject("Starfish");
+            star.transform.SetParent(parent, false);
+            star.transform.position = new Vector3(
+                Random.Range(-area.x / 2f, area.x / 2f), 0.04f, Random.Range(-area.y / 2f, area.y / 2f));
+            var sColor = new Color(0.95f, 0.5f, 0.25f);
+            Part("Arm1", PrimitiveType.Cube, star.transform, Vector3.zero, new Vector3(0.5f, 0.06f, 0.12f), sColor);
+            var a2 = Part("Arm2", PrimitiveType.Cube, star.transform, Vector3.zero, new Vector3(0.12f, 0.06f, 0.5f), sColor);
+            a2.transform.localEulerAngles = new Vector3(0, 90f, 0);
+        }
+
+        // Driftwood (decor) - fallen logs
+        for (int i = 0; i < count; i++)
+        {
+            var log = Part("Driftwood", PrimitiveType.Capsule, parent, new Vector3(
+                Random.Range(-area.x / 2f, area.x / 2f), 0.1f, Random.Range(-area.y / 2f, area.y / 2f)),
+                new Vector3(0.3f, 1.4f, 0.3f), new Color(0.45f, 0.3f, 0.18f));
+            log.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 90f);
+        }
+    }
+
+    // Compatibility wrapper so the editor tool keeps working unchanged.
+    public static void SpawnObstaclesStatic(Transform parent, int count, Vector2 area)
+    {
+        BuildDecor(parent, count, area);
+    }
+}

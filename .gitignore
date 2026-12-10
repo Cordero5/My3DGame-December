@@ -1,0 +1,37 @@
+# Unity generated folders & caches (large, machine-specific, do NOT push)
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/RecycleBin/
+/UserSettings/
+/MemoryCaptures/
+
+# Auto-generated IDE / editor files
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.pidb
+*.suo
+*.user
+*.userprefs
+*.pidb.meta
+
+# Editor-local data
+*.pidb
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Claude session-local data
+.claude/
+
+# Keep in sync: Unity tracks meta files, so always keep *.meta
+!/*.meta
