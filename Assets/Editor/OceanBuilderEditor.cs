@@ -88,6 +88,10 @@ public class OceanBuilderEditor
         // Obstacles & beach decor (rocks, coral hurt you; grass/shells/starfish/driftwood decorate)
         OceanBuilder.BuildDecor(root.transform, 10, new Vector2(60f, 60f));
 
+        // Tropical island look (palms, lighthouse, fence, clouds, poles) + sun/sky
+        OceanBuilder.BuildTropicalIsland(root.transform, new Vector2(60f, 60f));
+        OceanBuilder.BuildSun(root.transform);
+
         // 15 Mixed Trash Items (plastic bottles, crumpled paper, metal cans)
         for (int i = 0; i < 15; i++)
         {

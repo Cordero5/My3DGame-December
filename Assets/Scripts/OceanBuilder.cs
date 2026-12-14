@@ -21,6 +21,8 @@ public class OceanBuilder : MonoBehaviour
         SpawnBin();
         SpawnCraftingStation();
         SpawnObstaclesAndDecor();
+        BuildTropicalIsland(transform, beachSize);
+        BuildSun(transform);
         SpawnBottles();
         SpawnGameManagerAndMenu();
         SpawnHUD();
@@ -392,6 +394,141 @@ public class OceanBuilder : MonoBehaviour
                 new Vector3(0.3f, 1.4f, 0.3f), new Color(0.45f, 0.3f, 0.18f));
             log.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 90f);
         }
+    }
+
+    // ----- Tropical island look (shared by the editor tool and runtime) -----
+
+    public static void BuildTropicalIsland(Transform parent, Vector2 area)
+    {
+        Color sandWood = new Color(0.55f, 0.4f, 0.2f);
+        Color trunk = new Color(0.55f, 0.42f, 0.22f);
+        Color leaf = new Color(0.15f, 0.6f, 0.25f);
+        Color leafLight = new Color(0.35f, 0.75f, 0.3f);
+
+        // Palm trees
+        Vector3[] palmSpots =
+        {
+            new Vector3(-10f, 0, 13f), new Vector3(5f, 0, 11f), new Vector3(15f, 0, 6f),
+            new Vector3(-20f, 0, 8f), new Vector3(12f, 0, -8f)
+        };
+        foreach (var p in palmSpots)
+        {
+            var palm = new GameObject("PalmTree");
+            palm.transform.SetParent(parent, false);
+            palm.transform.position = p;
+            palm.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 0);
+            Part("Trunk", PrimitiveType.Cylinder, palm.transform, new Vector3(0, 1.7f, 0), new Vector3(0.3f, 3.4f, 0.3f), trunk);
+            Part("TrunkTop", PrimitiveType.Cylinder, palm.transform, new Vector3(0.12f, 3.6f, 0), new Vector3(0.24f, 1.2f, 0.24f), trunk);
+            for (int f = 0; f < 6; f++)
+            {
+                var frond = Part(f % 2 == 0 ? "Leaf" : "LeafL", PrimitiveType.Cube, palm.transform,
+                    new Vector3(0.12f, 4.1f, 0), new Vector3(2.2f, 0.08f, 0.6f), f % 2 == 0 ? leaf : leafLight);
+                frond.transform.localEulerAngles = new Vector3(f % 2 == 0 ? -18f : 12f, f * 60f, 0);
+            }
+            Part("Coconut", PrimitiveType.Sphere, palm.transform, new Vector3(0.12f, 3.95f, 0.25f), new Vector3(0.22f, 0.22f, 0.22f), new Color(0.45f, 0.3f, 0.15f));
+            Part("Coconut2", PrimitiveType.Sphere, palm.transform, new Vector3(0.3f, 3.9f, 0.1f), new Vector3(0.18f, 0.18f, 0.18f), new Color(0.45f, 0.3f, 0.15f));
+        }
+
+        // Lighthouse on a rocky islet (left side)
+        var lighthouse = new GameObject("Lighthouse");
+        lighthouse.transform.SetParent(parent, false);
+        lighthouse.transform.position = new Vector3(-36f, 0f, 26f);
+        Part("Islet", PrimitiveType.Sphere, lighthouse.transform, new Vector3(0, -0.4f, 0), new Vector3(14f, 6f, 11f), new Color(0.45f, 0.45f, 0.5f));
+        Part("IsletGrass", PrimitiveType.Sphere, lighthouse.transform, new Vector3(0, 0.6f, 0), new Vector3(10f, 3f, 8f), new Color(0.25f, 0.55f, 0.3f));
+        Part("Tower", PrimitiveType.Cylinder, lighthouse.transform, new Vector3(0, 3.6f, 0), new Vector3(1.4f, 4f, 1.4f), Color.white);
+        Part("TowerBand", PrimitiveType.Cylinder, lighthouse.transform, new Vector3(0, 4.6f, 0), new Vector3(1.5f, 1f, 1.5f), new Color(0.9f, 0.25f, 0.25f));
+        Part("TowerCap", PrimitiveType.Sphere, lighthouse.transform, new Vector3(0, 6f, 0), new Vector3(1.2f, 1.4f, 1.2f), new Color(0.9f, 0.25f, 0.25f));
+        var lamp = Part("Lamp", PrimitiveType.Sphere, lighthouse.transform, new Vector3(0, 5.4f, 0), new Vector3(0.6f, 0.6f, 0.6f), new Color(1f, 0.95f, 0.6f));
+        var lampMat = new Material(lamp.GetComponent<Renderer>().sharedMaterial);
+        lampMat.EnableKeyword("_EMISSION");
+        lampMat.SetColor("_EmissionColor", new Color(1f, 0.9f, 0.5f));
+        lamp.GetComponent<Renderer>().sharedMaterial = lampMat;
+
+        // Distant islands out on the water
+        BuildIslet(parent, "Islet A", new Vector3(-48f, -0.5f, 46f), new Vector3(30f, 8f, 18f));
+        BuildIslet(parent, "Islet B", new Vector3(50f, -0.6f, 52f), new Vector3(24f, 6f, 14f));
+
+        // Wooden fence along the shore (decorative, gap-free visual)
+        var fence = new GameObject("Fence");
+        fence.transform.SetParent(parent, false);
+        for (int i = 0; i < 8; i++)
+        {
+            Part("Post" + i, PrimitiveType.Cylinder, fence.transform,
+                new Vector3(-21f + i * 6f, 0.6f, 14f), new Vector3(0.16f, 1.2f, 0.16f), sandWood);
+        }
+        Part("RailLow", PrimitiveType.Cube, fence.transform, new Vector3(0, 0.75f, 14f), new Vector3(42f, 0.12f, 0.12f), sandWood);
+        Part("RailHigh", PrimitiveType.Cube, fence.transform, new Vector3(0, 1.15f, 14f), new Vector3(42f, 0.12f, 0.12f), sandWood);
+
+        // Colorful pole markers around the beach (decor)
+        Color[] poleColors = { new Color(0.1f, 0.7f, 0.3f), new Color(0.95f, 0.35f, 0.6f),
+            new Color(0.2f, 0.45f, 0.9f), new Color(0.95f, 0.6f, 0.15f), new Color(0.95f, 0.9f, 0.3f) };
+        for (int i = 0; i < 12; i++)
+        {
+            Part("Pole" + i, PrimitiveType.Cylinder, parent,
+                new Vector3(Random.Range(-26f, 26f), 0.45f, Random.Range(-24f, 20f)),
+                new Vector3(0.24f, 0.9f, 0.24f), poleColors[i % poleColors.Length]);
+        }
+
+        // Trash bags + a cardboard box (visual clutter like the mockup)
+        BuildTrashBag(parent, new Vector3(-8f, 0, 9f));
+        BuildTrashBag(parent, new Vector3(11f, 0, 12f));
+        BuildTrashBag(parent, new Vector3(2f, 0, -7f));
+        Part("Cardboard", PrimitiveType.Cube, parent, new Vector3(-5f, 0.4f, 12f), new Vector3(0.9f, 0.8f, 0.9f), new Color(0.7f, 0.55f, 0.35f));
+
+        // Fluffy clouds
+        Vector3[] cloudSpots =
+        {
+            new Vector3(-20f, 24f, 30f), new Vector3(10f, 27f, 35f), new Vector3(30f, 23f, 25f),
+            new Vector3(-35f, 26f, 10f), new Vector3(45f, 25f, 5f), new Vector3(0f, 28f, 45f)
+        };
+        foreach (var c in cloudSpots)
+        {
+            Part("Cloud", PrimitiveType.Sphere, parent, c, new Vector3(9f, 3f, 6f), new Color(1f, 1f, 1f, 0.9f));
+        }
+    }
+
+    static void BuildIslet(Transform parent, string name, Vector3 pos, Vector3 scale)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        Part("Hill", PrimitiveType.Sphere, go.transform, Vector3.zero, scale, new Color(0.2f, 0.5f, 0.28f));
+        Part("RockCap", PrimitiveType.Sphere, go.transform, new Vector3(0, scale.y * 0.45f, 0),
+            new Vector3(scale.x * 0.45f, scale.y * 0.35f, scale.z * 0.45f), new Color(0.4f, 0.4f, 0.45f));
+    }
+
+    static void BuildTrashBag(Transform parent, Vector3 pos)
+    {
+        var go = new GameObject("TrashBag");
+        go.transform.SetParent(parent, false);
+        go.transform.position = pos;
+        go.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 0);
+        Part("Bag", PrimitiveType.Sphere, go.transform, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.8f, 0.9f), new Color(0.12f, 0.12f, 0.13f));
+        Part("Tie", PrimitiveType.Sphere, go.transform, new Vector3(0, 0.85f, 0), new Vector3(0.3f, 0.3f, 0.3f), new Color(0.2f, 0.2f, 0.22f));
+    }
+
+    // A warm sun with soft shadows + a glowing sun disc + clear tropical sky.
+    public static void BuildSun(Transform parent)
+    {
+        var sun = new GameObject("Sun");
+        sun.transform.SetParent(parent, false);
+        var light = sun.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.1f;
+        light.color = new Color(1f, 0.95f, 0.85f);
+        light.shadows = LightShadows.Soft;
+        sun.transform.rotation = Quaternion.Euler(55f, -20f, 0f);
+
+        Part("SunDisc", PrimitiveType.Sphere, sun.transform, new Vector3(0, 30f, 10f),
+            new Vector3(10f, 10f, 10f), new Color(1f, 0.92f, 0.55f));
+        var disc = sun.transform.Find("SunDisc");
+        var discMat = new Material(disc.GetComponent<Renderer>().sharedMaterial);
+        discMat.EnableKeyword("_EMISSION");
+        discMat.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.4f));
+        disc.GetComponent<Renderer>().sharedMaterial = discMat;
+
+        RenderSettings.defaultClearColor = new Color(0.45f, 0.72f, 0.95f);
+        RenderSettings.ambientLight = new Color(0.65f, 0.75f, 0.85f);
     }
 
     // Compatibility wrapper so the editor tool keeps working unchanged.
