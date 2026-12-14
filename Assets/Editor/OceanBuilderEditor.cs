@@ -35,7 +35,7 @@ public class OceanBuilderEditor
         beach.transform.SetParent(root.transform);
         beach.transform.position = Vector3.zero;
         beach.transform.localScale = new Vector3(6f, 1f, 6f);
-        beach.GetComponent<Renderer>().material.color = new Color(0.94f, 0.88f, 0.6f);
+        OceanBuilder.SetColor(beach.GetComponent<Renderer>(), new Color(0.94f, 0.88f, 0.6f));
 
         // Ocean
         var ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -43,7 +43,7 @@ public class OceanBuilderEditor
         ocean.transform.SetParent(root.transform);
         ocean.transform.position = new Vector3(0f, -0.2f, 18f);
         ocean.transform.localScale = new Vector3(9f, 1f, 9f);
-        ocean.GetComponent<Renderer>().material.color = new Color(0.1f, 0.45f, 0.6f);
+        OceanBuilder.SetColor(ocean.GetComponent<Renderer>(), new Color(0.1f, 0.45f, 0.6f));
 
         // Player (robot)
         var player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
