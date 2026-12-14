@@ -538,8 +538,15 @@ public class OceanBuilder : MonoBehaviour
         discMat.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.4f));
         disc.GetComponent<Renderer>().sharedMaterial = discMat;
 
-        RenderSettings.defaultClearColor = new Color(0.45f, 0.72f, 0.95f);
         RenderSettings.ambientLight = new Color(0.65f, 0.75f, 0.85f);
+        // Set the sky background via the main camera instead of the old
+        // RenderSettings.defaultClearColor API, which no longer exists in Unity 6.
+        var cam = Camera.main ?? FindAnyObjectByType<Camera>();
+        if (cam != null)
+        {
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.45f, 0.72f, 0.95f);
+        }
     }
 
     // Compatibility wrapper so the editor tool keeps working unchanged.
