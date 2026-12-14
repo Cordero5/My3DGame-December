@@ -32,7 +32,12 @@ public class TrashPickerHelper : MonoBehaviour
     void ApplyPrimitiveLook()
     {
         var rend = GetComponent<Renderer>();
-        if (rend != null) rend.material.color = fallbackColor;
+        if (rend != null)
+        {
+            var m = new Material(rend.sharedMaterial);
+            m.color = fallbackColor;
+            rend.sharedMaterial = m;
+        }
         transform.localScale = fallbackScale;
     }
 }

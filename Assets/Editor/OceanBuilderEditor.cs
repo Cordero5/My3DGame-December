@@ -24,6 +24,9 @@ public class OceanBuilderEditor
 
         var root = new GameObject("OceanRoot");
 
+        // Seed the deterministic layout RNG so the baked scene matches Play mode.
+        OceanBuilder.ResetLayoutRng();
+
         // GameManager (singleton)
         var gmGO = new GameObject("GameManager");
         gmGO.transform.SetParent(root.transform);
@@ -92,13 +95,8 @@ public class OceanBuilderEditor
         OceanBuilder.BuildTropicalIsland(root.transform, new Vector2(60f, 60f));
         OceanBuilder.BuildSun(root.transform);
 
-        // 15 Mixed Trash Items (plastic bottles, crumpled paper, metal cans)
-        for (int i = 0; i < 15; i++)
-        {
-            var trash = OceanBuilder.BuildTrash(root.transform, i);
-            trash.transform.position = new Vector3(
-                Random.Range(-26f, 26f), 0f, Random.Range(-26f, 26f));
-        }
+        // 15 Mixed Trash Items (plastic bottles, crumpled paper, metal cans) - seeded layout
+        OceanBuilder.SpawnTrash(root.transform, 15, new Vector2(60f, 60f));
 
         if (GameManager.instance != null)
         {

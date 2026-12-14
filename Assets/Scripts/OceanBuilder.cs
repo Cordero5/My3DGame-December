@@ -13,8 +13,18 @@ public class OceanBuilder : MonoBehaviour
     public int obstacleCount = 10;
     public Vector2 beachSize = new Vector2(60, 60);
 
+    // Deterministic layout RNG: seeded identically in the editor tool and at
+    // Play time, so the world you bake in the scene always looks the same
+    // in-game (same item positions every build, no surprises).
+    static readonly int LayoutSeed = 20261210;
+    static System.Random layoutRng;
+    public static void ResetLayoutRng() => layoutRng = new System.Random(LayoutSeed);
+    public static float RRange(float min, float max) =>
+        (float)(min + (max - min) * layoutRng.NextDouble());
+
     void Start()
     {
+        ResetLayoutRng();
         BuildBeach();
         BuildOcean();
         SpawnPlayer();
@@ -120,14 +130,7 @@ public class OceanBuilder : MonoBehaviour
 
     void SpawnBottles()
     {
-        for (int i = 0; i < bottleCount; i++)
-        {
-            GameObject bottle = BuildTrash(transform, i);
-            bottle.transform.position = new Vector3(
-                Random.Range(-beachSize.x / 2f, beachSize.x / 2f),
-                0,
-                Random.Range(-beachSize.y / 2f, beachSize.y / 2f));
-        }
+        SpawnTrash(transform, bottleCount, beachSize);
 
         if (GameManager.instance != null)
         {
@@ -222,6 +225,19 @@ public class OceanBuilder : MonoBehaviour
         handGO.transform.SetParent(visual.transform, false);
         handGO.transform.localPosition = new Vector3(0.44f, -0.36f, 0.14f);
         return handGO.transform;
+    }
+
+    // Spawns `count` mixed trash items across the beach using the seeded layout
+    // RNG, so the editor build and Play mode place them identically.
+    public static void SpawnTrash(Transform parent, int count, Vector2 area)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var trash = BuildTrash(parent, i);
+            trash.transform.position = new Vector3(
+                RRange(-area.x / 2f, area.x / 2f), 0f,
+                RRange(-area.y / 2f, area.y / 2f));
+        }
     }
 
     // One distinct item per waste type: plastic bottle, crumpled paper, metal can.
@@ -322,12 +338,12 @@ public class OceanBuilder : MonoBehaviour
             var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             rock.name = "Rock";
             rock.transform.SetParent(parent, false);
-            float s = Random.Range(0.8f, 1.6f);
+            float s = RRange(0.8f, 1.6f);
             rock.transform.localScale = new Vector3(s, s * 0.7f, s);
             rock.transform.position = new Vector3(
-                Random.Range(-area.x / 2f + 3f, area.x / 2f - 3f),
+                RRange(-area.x / 2f + 3f, area.x / 2f - 3f),
                 0.3f,
-                Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
+                RRange(-area.y / 2f + 3f, area.y / 2f - 3f));
             SetColor(rock.GetComponent<Renderer>(), new Color(0.45f, 0.45f, 0.5f));
             rock.AddComponent<Obstacle>();
         }
@@ -340,9 +356,9 @@ public class OceanBuilder : MonoBehaviour
             coral.transform.SetParent(parent, false);
             coral.transform.localScale = new Vector3(0.5f, 1.6f, 0.5f);
             coral.transform.position = new Vector3(
-                Random.Range(-area.x / 2f + 3f, area.x / 2f - 3f),
+                RRange(-area.x / 2f + 3f, area.x / 2f - 3f),
                 0.8f,
-                Random.Range(-area.y / 2f + 3f, area.y / 2f - 3f));
+                RRange(-area.y / 2f + 3f, area.y / 2f - 3f));
             Color coralColor = i % 2 == 0 ? new Color(1f, 0.45f, 0.6f) : new Color(1f, 0.6f, 0.25f);
             SetColor(coral.GetComponent<Renderer>(), coralColor);
             Part("CoralTip", PrimitiveType.Sphere, coral.transform, new Vector3(0, 0.8f, 0), new Vector3(0.4f, 0.4f, 0.4f), coralColor);
@@ -355,11 +371,11 @@ public class OceanBuilder : MonoBehaviour
             var grass = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             grass.name = "BeachGrass";
             grass.transform.SetParent(parent, false);
-            grass.transform.localScale = new Vector3(0.12f, Random.Range(1.2f, 2.2f), 0.12f);
+            grass.transform.localScale = new Vector3(0.12f, RRange(1.2f, 2.2f), 0.12f);
             grass.transform.position = new Vector3(
-                Random.Range(-area.x / 2f, area.x / 2f),
+                RRange(-area.x / 2f, area.x / 2f),
                 0.8f,
-                Random.Range(-area.y / 2f, area.y / 2f));
+                RRange(-area.y / 2f, area.y / 2f));
             SetColor(grass.GetComponent<Renderer>(), new Color(0.2f, 0.6f, 0.25f));
             KillCollider(grass);
         }
@@ -369,7 +385,7 @@ public class OceanBuilder : MonoBehaviour
         {
             Color shellColor = i % 2 == 0 ? new Color(0.95f, 0.9f, 0.85f) : new Color(0.95f, 0.7f, 0.75f);
             Part("Shell", PrimitiveType.Sphere, parent, new Vector3(
-                Random.Range(-area.x / 2f, area.x / 2f), 0.06f, Random.Range(-area.y / 2f, area.y / 2f)),
+                RRange(-area.x / 2f, area.x / 2f), 0.06f, RRange(-area.y / 2f, area.y / 2f)),
                 new Vector3(0.3f, 0.12f, 0.3f), shellColor);
         }
 
@@ -379,7 +395,7 @@ public class OceanBuilder : MonoBehaviour
             var star = new GameObject("Starfish");
             star.transform.SetParent(parent, false);
             star.transform.position = new Vector3(
-                Random.Range(-area.x / 2f, area.x / 2f), 0.04f, Random.Range(-area.y / 2f, area.y / 2f));
+                RRange(-area.x / 2f, area.x / 2f), 0.04f, RRange(-area.y / 2f, area.y / 2f));
             var sColor = new Color(0.95f, 0.5f, 0.25f);
             Part("Arm1", PrimitiveType.Cube, star.transform, Vector3.zero, new Vector3(0.5f, 0.06f, 0.12f), sColor);
             var a2 = Part("Arm2", PrimitiveType.Cube, star.transform, Vector3.zero, new Vector3(0.12f, 0.06f, 0.5f), sColor);
@@ -390,9 +406,9 @@ public class OceanBuilder : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             var log = Part("Driftwood", PrimitiveType.Capsule, parent, new Vector3(
-                Random.Range(-area.x / 2f, area.x / 2f), 0.1f, Random.Range(-area.y / 2f, area.y / 2f)),
+                RRange(-area.x / 2f, area.x / 2f), 0.1f, RRange(-area.y / 2f, area.y / 2f)),
                 new Vector3(0.3f, 1.4f, 0.3f), new Color(0.45f, 0.3f, 0.18f));
-            log.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 90f);
+            log.transform.localEulerAngles = new Vector3(0, RRange(0f, 360f), 90f);
         }
     }
 
@@ -416,7 +432,7 @@ public class OceanBuilder : MonoBehaviour
             var palm = new GameObject("PalmTree");
             palm.transform.SetParent(parent, false);
             palm.transform.position = p;
-            palm.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 0);
+            palm.transform.localEulerAngles = new Vector3(0, RRange(0f, 360f), 0);
             Part("Trunk", PrimitiveType.Cylinder, palm.transform, new Vector3(0, 1.7f, 0), new Vector3(0.3f, 3.4f, 0.3f), trunk);
             Part("TrunkTop", PrimitiveType.Cylinder, palm.transform, new Vector3(0.12f, 3.6f, 0), new Vector3(0.24f, 1.2f, 0.24f), trunk);
             for (int f = 0; f < 6; f++)
@@ -465,7 +481,7 @@ public class OceanBuilder : MonoBehaviour
         for (int i = 0; i < 12; i++)
         {
             Part("Pole" + i, PrimitiveType.Cylinder, parent,
-                new Vector3(Random.Range(-26f, 26f), 0.45f, Random.Range(-24f, 20f)),
+                new Vector3(RRange(-26f, 26f), 0.45f, RRange(-24f, 20f)),
                 new Vector3(0.24f, 0.9f, 0.24f), poleColors[i % poleColors.Length]);
         }
 
@@ -502,7 +518,7 @@ public class OceanBuilder : MonoBehaviour
         var go = new GameObject("TrashBag");
         go.transform.SetParent(parent, false);
         go.transform.position = pos;
-        go.transform.localEulerAngles = new Vector3(0, Random.Range(0f, 360f), 0);
+        go.transform.localEulerAngles = new Vector3(0, RRange(0f, 360f), 0);
         Part("Bag", PrimitiveType.Sphere, go.transform, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.8f, 0.9f), new Color(0.12f, 0.12f, 0.13f));
         Part("Tie", PrimitiveType.Sphere, go.transform, new Vector3(0, 0.85f, 0), new Vector3(0.3f, 0.3f, 0.3f), new Color(0.2f, 0.2f, 0.22f));
     }

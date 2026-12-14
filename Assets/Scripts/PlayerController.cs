@@ -81,7 +81,9 @@ public class PlayerController : MonoBehaviour
             handMesh.transform.SetParent(handGO.transform);
             handMesh.transform.localPosition = Vector3.zero;
             handMesh.transform.localScale = new Vector3(1f, 1f, 1.5f);
-            handMesh.GetComponent<Renderer>().material.color = new Color(0.95f, 0.8f, 0.65f);
+            var hm = new Material(handMesh.GetComponent<Renderer>().sharedMaterial);
+            hm.color = new Color(0.95f, 0.8f, 0.65f);
+            handMesh.GetComponent<Renderer>().sharedMaterial = hm;
             Destroy(handMesh.GetComponent<Collider>());
         }
     }
