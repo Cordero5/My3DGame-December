@@ -1,21 +1,16 @@
 using UnityEngine;
 
-// Runtime builder (and shared static helpers) that constructs the Ocean Saver world.
-// The static helpers are also used by the editor "Build Hierarchy" tool so the
-// scene you save always matches what plays at runtime.
+// The single source of truth for the Ocean Saver world.
+//
+// BuildWorld() is the ONE builder. It is called by:
+//   - the editor "Build Hierarchy" tool (bakes the scene), and
+//   - OceanBuilder.Start() (builds at Play time from an empty scene).
+// Both go through the same code + the same seeded RNG, so the baked scene
+// and Play mode are always identical.
 public class OceanBuilder : MonoBehaviour
 {
-    public GameObject playerPrefab;
-    public GameObject bottlePrefab;
-    public GameObject binPrefab;
-    public GameObject hudPrefab;
-    public int bottleCount = 15;
-    public int obstacleCount = 10;
-    public Vector2 beachSize = new Vector2(60, 60);
-
     // Deterministic layout RNG: seeded identically in the editor tool and at
-    // Play time, so the world you bake in the scene always looks the same
-    // in-game (same item positions every build, no surprises).
+    // Play time, so every build places the same items in the same spots.
     static readonly int LayoutSeed = 20261210;
     static System.Random layoutRng;
     public static void ResetLayoutRng() => layoutRng = new System.Random(LayoutSeed);
@@ -24,133 +19,133 @@ public class OceanBuilder : MonoBehaviour
 
     void Start()
     {
-        ResetLayoutRng();
-        BuildBeach();
-        BuildOcean();
-        SpawnPlayer();
-        SpawnBin();
-        SpawnCraftingStation();
-        SpawnObstaclesAndDecor();
-        BuildTropicalIsland(transform, beachSize);
-        BuildSun(transform);
-        SpawnBottles();
-        SpawnGameManagerAndMenu();
-        SpawnHUD();
+        // If the scene is already baked by the editor tool (GameManager exists),
+        // don't build a second, duplicated world under this object.
+        if (FindAnyObjectByType<GameManager>() != null) return;
+
+        BuildWorld(transform, new Vector2(60, 60), 15, 10);
     }
 
-    void BuildBeach()
+    // The one place the whole world is assembled.
+    public static void BuildWorld(Transform root, Vector2 beachSize, int trashCount, int obstacleCount)
+    {
+        ResetLayoutRng();
+        BuildBeach(root, beachSize);
+        BuildOcean(root, beachSize);
+        GameObject player = SpawnPlayer(root);
+        SetupCamera(root, player);
+        BuildBins(root);
+        BuildCraftingStation(root, new Vector3(-18, 0, 24));
+        BuildDecor(root, obstacleCount, beachSize);
+        BuildTropicalIsland(root, beachSize);
+        BuildSun(root);
+        SpawnTrash(root, trashCount, beachSize);
+        EnsureGameManager(root, trashCount);
+        BuildHudAndMenu(root);
+    }
+
+    static void BuildBeach(Transform root, Vector2 b)
     {
         GameObject beach = GameObject.CreatePrimitive(PrimitiveType.Plane);
         beach.name = "Beach";
-        beach.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
-        beach.transform.position = new Vector3(0, 0, 0);
+        beach.transform.SetParent(root, false);
+        beach.transform.localScale = new Vector3(b.x / 10f, 1, b.y / 10f);
+        beach.transform.position = Vector3.zero;
         SetColor(beach.GetComponent<Renderer>(), new Color(0.94f, 0.88f, 0.6f)); // sand
 
         // A lighter wet-sand strip toward the water for depth.
         GameObject wet = GameObject.CreatePrimitive(PrimitiveType.Plane);
         wet.name = "WetSand";
-        wet.transform.localScale = new Vector3(beachSize.x / 10f, 1, beachSize.y / 10f);
+        wet.transform.SetParent(root, false);
+        wet.transform.localScale = new Vector3(b.x / 10f, 1, b.y / 10f);
         wet.transform.position = new Vector3(0, 0.01f, -1f);
         SetColor(wet.GetComponent<Renderer>(), new Color(0.82f, 0.74f, 0.52f));
     }
 
-    void BuildOcean()
+    static void BuildOcean(Transform root, Vector2 b)
     {
         GameObject ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
         ocean.name = "Ocean";
-        ocean.transform.localScale = new Vector3(beachSize.x * 1.5f / 10f, 1, beachSize.y * 1.5f / 10f);
-        ocean.transform.position = new Vector3(0, -0.2f, beachSize.y * 0.3f);
+        ocean.transform.SetParent(root, false);
+        ocean.transform.localScale = new Vector3(b.x * 1.5f / 10f, 1, b.y * 1.5f / 10f);
+        ocean.transform.position = new Vector3(0, -0.2f, b.y * 0.3f);
         SetColor(ocean.GetComponent<Renderer>(), new Color(0.1f, 0.45f, 0.6f)); // ocean blue
 
         // Shallow-water band right at the shoreline (lighter blue).
         GameObject shallow = GameObject.CreatePrimitive(PrimitiveType.Plane);
         shallow.name = "ShallowWater";
-        shallow.transform.localScale = new Vector3(beachSize.x / 10f, 1, 3f);
-        shallow.transform.position = new Vector3(0, -0.05f, beachSize.y * 0.5f - 2f);
+        shallow.transform.SetParent(root, false);
+        shallow.transform.localScale = new Vector3(b.x / 10f, 1, 3f);
+        shallow.transform.position = new Vector3(0, -0.05f, b.y * 0.5f - 2f);
         SetColor(shallow.GetComponent<Renderer>(), new Color(0.35f, 0.7f, 0.8f));
     }
 
-    void SpawnPlayer()
+    static GameObject SpawnPlayer(Transform root)
     {
-        GameObject player;
-        if (playerPrefab != null)
-        {
-            player = Instantiate(playerPrefab, new Vector3(0, 1, -5), Quaternion.identity);
-        }
-        else
-        {
-            player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            player.name = "Player";
-            player.transform.position = new Vector3(0, 1, -5);
-            player.transform.localScale = new Vector3(1, 1.8f, 1);
-        }
+        GameObject player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        player.name = "Player";
+        player.transform.SetParent(root, false);
+        player.transform.position = new Vector3(0, 1, -5);
+        player.transform.localScale = new Vector3(1, 1.8f, 1);
         player.tag = "Player";
         if (player.GetComponent<CharacterController>() == null)
             player.AddComponent<CharacterController>();
-        var pc = player.GetComponent<PlayerController>();
-        if (pc == null) pc = player.AddComponent<PlayerController>();
-        // PlayerController.Start() builds the robot visuals and its hand at Play time.
+        var pc = player.AddComponent<PlayerController>();
+        // Robot visuals + pickup hand (shared builder).
+        pc.hand = BuildRobot(player.transform);
         pc.holdOffset = new Vector3(0, 0, 0.15f);
+        return player;
     }
 
-    void SpawnBin()
+    static void SetupCamera(Transform root, GameObject player)
     {
-        BuildBin(transform, WasteType.Plastic, "Blue Bin (Plastic)", new Color(0.15f, 0.4f, 0.9f),
-            new Vector3(beachSize.x / 2f - 4f - 0f, 0, beachSize.y / 2f - 4f));
-        BuildBin(transform, WasteType.Paper, "Green Bin (Paper)", new Color(0.2f, 0.7f, 0.25f),
-            new Vector3(beachSize.x / 2f - 4f - 2f, 0, beachSize.y / 2f - 4f));
-        BuildBin(transform, WasteType.Metal, "Yellow Bin (Metal)", new Color(0.95f, 0.8f, 0.15f),
-            new Vector3(beachSize.x / 2f - 4f - 4f, 0, beachSize.y / 2f - 4f));
-    }
-
-    void SpawnCraftingStation()
-    {
-        BuildCraftingStation(transform, new Vector3(-beachSize.x / 2f + 4f, 0, beachSize.y / 2f - 4f));
-    }
-
-    void SpawnGameManagerAndMenu()
-    {
-        if (GameManager.instance == null)
+        GameObject camGO = GameObject.Find("Main Camera");
+        if (camGO == null)
         {
-            var gmGO = new GameObject("GameManager");
-            gmGO.AddComponent<GameManager>();
+            camGO = new GameObject("Main Camera");
+            camGO.transform.SetParent(root, false);
         }
-        GameManager.instance.totalTrash = bottleCount;
-        GameManager.instance.bottlesRemaining = bottleCount;
-        GameManager.instance.onProgressChanged?.Invoke(0, bottleCount);
+        camGO.transform.position = new Vector3(0, 3, -8);
+        camGO.transform.rotation = Quaternion.identity;
+        var cam = camGO.GetComponent<ThirdPersonCamera>();
+        if (cam == null) cam = camGO.AddComponent<ThirdPersonCamera>();
+        cam.target = player.transform;
+        cam.distance = 8f;
+        cam.height = 3f;
+    }
+
+    static void BuildBins(Transform root)
+    {
+        BuildBin(root, WasteType.Plastic, "Blue Bin (Plastic)", new Color(0.15f, 0.4f, 0.9f), new Vector3(18, 0, 18));
+        BuildBin(root, WasteType.Paper, "Green Bin (Paper)", new Color(0.2f, 0.7f, 0.25f), new Vector3(16, 0, 18));
+        BuildBin(root, WasteType.Metal, "Yellow Bin (Metal)", new Color(0.95f, 0.8f, 0.15f), new Vector3(14, 0, 18));
+    }
+
+    static void EnsureGameManager(Transform root, int trashCount)
+    {
+        var gm = GameManager.instance;
+        if (gm == null)
+        {
+            var go = new GameObject("GameManager");
+            go.transform.SetParent(root, false);
+            gm = go.AddComponent<GameManager>();
+        }
+        gm.totalTrash = trashCount;
+        gm.bottlesRemaining = trashCount;
+    }
+
+    static void BuildHudAndMenu(Transform root)
+    {
+        var hudGO = new GameObject("HUD");
+        hudGO.transform.SetParent(root, false);
+        hudGO.AddComponent<HUD>();
 
         var menuGO = new GameObject("MainMenu");
+        menuGO.transform.SetParent(root, false);
         menuGO.AddComponent<MainMenu>();
     }
 
-    void SpawnObstaclesAndDecor()
-    {
-        BuildDecor(transform, obstacleCount, beachSize);
-    }
-
-    void SpawnBottles()
-    {
-        SpawnTrash(transform, bottleCount, beachSize);
-
-        if (GameManager.instance != null)
-        {
-            GameManager.instance.bottlesRemaining = bottleCount;
-            GameManager.instance.totalTrash = bottleCount;
-        }
-    }
-
-    void SpawnHUD()
-    {
-        if (hudPrefab != null)
-        {
-            Instantiate(hudPrefab);
-            return;
-        }
-        var hudGO = new GameObject("HUD");
-        hudGO.AddComponent<HUD>();
-    }
-
-    // ----- Shared static builders (used by the editor "Build Hierarchy" tool too) -----
+    // ----- Shared primitive builders -----
 
     static void KillCollider(GameObject g)
     {
