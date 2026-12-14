@@ -136,20 +136,33 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    Transform upperBody;      // the robot's bend-at-the-waist pivot
+    float bendT = 0f;        // 0 = upright, 1 = fully bent forward
+    const float MaxBendDeg = 42f;
+
+    void GrabUpperBody()
+    {
+        if (upperBody != null) return;
+        var robot = transform.Find("Robot");
+        upperBody = robot != null ? robot.Find("UpperBody") : null;
+        if (upperBody == null) upperBody = transform;   // fallback: tilt the whole robot
+    }
+
     System.Collections.IEnumerator PickupRoutine(GameObject bottle)
     {
         isPickingUp = true;
+        GrabUpperBody();
 
-        // Simple "reach down" animation: bend forward slightly
-        Vector3 startRot = transform.eulerAngles;
-        Vector3 endRot = new Vector3(15f, startRot.y, startRot.z);
+        // "Reach down" by bending the upper body at the waist: legs stay planted,
+        // the torso + head + arms swing forward toward the trash.
+        float from = bendT;
+        float to = 1f;
         float elapsed = 0f;
-
         while (elapsed < pickupAnimDuration)
         {
             elapsed += Time.deltaTime;
-            float t = elapsed / pickupAnimDuration;
-            transform.eulerAngles = Vector3.Lerp(startRot, endRot, t);
+            bendT = Mathf.Lerp(from, to, elapsed / pickupAnimDuration);
+            ApplyBend();
             yield return null;
         }
 
@@ -161,16 +174,24 @@ public class PlayerController : MonoBehaviour
         if (bottleScript != null) bottleScript.isCarried = true;
 
         // Stand back up
+        from = bendT;
+        to = 0f;
         elapsed = 0f;
         while (elapsed < pickupAnimDuration)
         {
             elapsed += Time.deltaTime;
-            float t = elapsed / pickupAnimDuration;
-            transform.eulerAngles = Vector3.Lerp(endRot, startRot, t);
+            bendT = Mathf.Lerp(from, to, elapsed / pickupAnimDuration);
+            ApplyBend();
             yield return null;
         }
 
         isPickingUp = false;
+    }
+
+    void ApplyBend()
+    {
+        if (upperBody == null) return;
+        upperBody.localEulerAngles = new Vector3(MaxBendDeg * bendT, 0f, 0f);
     }
 
     public GameObject GetCarriedBottle() => carriedBottle;

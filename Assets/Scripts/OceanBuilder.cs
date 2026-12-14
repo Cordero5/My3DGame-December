@@ -197,28 +197,35 @@ public class OceanBuilder : MonoBehaviour
         Part("RightLeg", PrimitiveType.Capsule, visual.transform, new Vector3(0.2f, -0.9f, 0), new Vector3(0.26f, 0.8f, 0.26f), dark);
         Part("LeftFoot", PrimitiveType.Cube, visual.transform, new Vector3(-0.2f, -1.32f, 0.08f), new Vector3(0.3f, 0.16f, 0.5f), dark);
         Part("RightFoot", PrimitiveType.Cube, visual.transform, new Vector3(0.2f, -1.32f, 0.08f), new Vector3(0.3f, 0.16f, 0.5f), dark);
-        Part("Torso", PrimitiveType.Cube, visual.transform, new Vector3(0, -0.15f, 0), new Vector3(0.5f, 0.55f, 0.4f), white);
-        Part("ChestPanel", PrimitiveType.Cube, visual.transform, new Vector3(0, -0.05f, 0.2f), new Vector3(0.3f, 0.3f, 0.05f), cyan);
-        Part("BellyLight", PrimitiveType.Sphere, visual.transform, new Vector3(0, -0.32f, 0.2f), new Vector3(0.12f, 0.12f, 0.12f), eye);
-        Part("LeftShoulder", PrimitiveType.Sphere, visual.transform, new Vector3(-0.32f, 0.12f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
-        Part("RightShoulder", PrimitiveType.Sphere, visual.transform, new Vector3(0.32f, 0.12f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
-        Part("LeftArm", PrimitiveType.Capsule, visual.transform, new Vector3(-0.42f, -0.12f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
-        Part("RightArm", PrimitiveType.Capsule, visual.transform, new Vector3(0.42f, -0.12f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
-        Part("LeftHand", PrimitiveType.Sphere, visual.transform, new Vector3(-0.44f, -0.36f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
-        Part("RightHandMesh", PrimitiveType.Sphere, visual.transform, new Vector3(0.44f, -0.36f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
-        Part("Neck", PrimitiveType.Cylinder, visual.transform, new Vector3(0, 0.2f, 0), new Vector3(0.2f, 0.12f, 0.2f), dark);
-        Part("Head", PrimitiveType.Cube, visual.transform, new Vector3(0, 0.4f, 0), new Vector3(0.44f, 0.4f, 0.4f), white);
-        Part("Screen", PrimitiveType.Cube, visual.transform, new Vector3(0, 0.4f, 0.2f), new Vector3(0.34f, 0.22f, 0.04f), dark);
-        Part("EyeL", PrimitiveType.Sphere, visual.transform, new Vector3(-0.08f, 0.43f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
-        Part("EyeR", PrimitiveType.Sphere, visual.transform, new Vector3(0.08f, 0.43f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
-        Part("Antenna", PrimitiveType.Cylinder, visual.transform, new Vector3(0, 0.72f, 0), new Vector3(0.04f, 0.24f, 0.04f), dark);
-        Part("AntennaTip", PrimitiveType.Sphere, visual.transform, new Vector3(0, 0.86f, 0), new Vector3(0.09f, 0.09f, 0.09f), eye);
-        Part("EarL", PrimitiveType.Cylinder, visual.transform, new Vector3(-0.23f, 0.4f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
-        Part("EarR", PrimitiveType.Cylinder, visual.transform, new Vector3(0.23f, 0.4f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
+        // Upper body pivots at the waist so the robot can bend forward to grab
+        // trash while its legs stay planted. When un-rotated the part world
+        // positions are identical to building them directly under the robot.
+        var upper = new GameObject("UpperBody");
+        upper.transform.SetParent(visual.transform, false);
+        upper.transform.localPosition = new Vector3(0, -0.35f, 0);
+
+        Part("Torso", PrimitiveType.Cube, upper.transform, new Vector3(0, 0.20f, 0), new Vector3(0.5f, 0.55f, 0.4f), white);
+        Part("ChestPanel", PrimitiveType.Cube, upper.transform, new Vector3(0, 0.30f, 0.2f), new Vector3(0.3f, 0.3f, 0.05f), cyan);
+        Part("BellyLight", PrimitiveType.Sphere, upper.transform, new Vector3(0, 0.03f, 0.2f), new Vector3(0.12f, 0.12f, 0.12f), eye);
+        Part("LeftShoulder", PrimitiveType.Sphere, upper.transform, new Vector3(-0.32f, 0.47f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
+        Part("RightShoulder", PrimitiveType.Sphere, upper.transform, new Vector3(0.32f, 0.47f, 0), new Vector3(0.18f, 0.18f, 0.18f), dark);
+        Part("LeftArm", PrimitiveType.Capsule, upper.transform, new Vector3(-0.42f, 0.23f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
+        Part("RightArm", PrimitiveType.Capsule, upper.transform, new Vector3(0.42f, 0.23f, 0), new Vector3(0.16f, 0.5f, 0.16f), dark);
+        Part("LeftHand", PrimitiveType.Sphere, upper.transform, new Vector3(-0.44f, -0.01f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
+        Part("RightHandMesh", PrimitiveType.Sphere, upper.transform, new Vector3(0.44f, -0.01f, 0.08f), new Vector3(0.16f, 0.16f, 0.2f), white);
+        Part("Neck", PrimitiveType.Cylinder, upper.transform, new Vector3(0, 0.55f, 0), new Vector3(0.2f, 0.12f, 0.2f), dark);
+        Part("Head", PrimitiveType.Cube, upper.transform, new Vector3(0, 0.75f, 0), new Vector3(0.44f, 0.4f, 0.4f), white);
+        Part("Screen", PrimitiveType.Cube, upper.transform, new Vector3(0, 0.75f, 0.2f), new Vector3(0.34f, 0.22f, 0.04f), dark);
+        Part("EyeL", PrimitiveType.Sphere, upper.transform, new Vector3(-0.08f, 0.78f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("EyeR", PrimitiveType.Sphere, upper.transform, new Vector3(0.08f, 0.78f, 0.24f), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("Antenna", PrimitiveType.Cylinder, upper.transform, new Vector3(0, 1.07f, 0), new Vector3(0.04f, 0.24f, 0.04f), dark);
+        Part("AntennaTip", PrimitiveType.Sphere, upper.transform, new Vector3(0, 1.21f, 0), new Vector3(0.09f, 0.09f, 0.09f), eye);
+        Part("EarL", PrimitiveType.Cylinder, upper.transform, new Vector3(-0.23f, 0.75f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
+        Part("EarR", PrimitiveType.Cylinder, upper.transform, new Vector3(0.23f, 0.75f, 0), new Vector3(0.06f, 0.16f, 0.12f), dark);
 
         var handGO = new GameObject("RightHand");
-        handGO.transform.SetParent(visual.transform, false);
-        handGO.transform.localPosition = new Vector3(0.44f, -0.36f, 0.14f);
+        handGO.transform.SetParent(upper.transform, false);
+        handGO.transform.localPosition = new Vector3(0.44f, -0.01f, 0.14f);
         return handGO.transform;
     }
 
