@@ -67,8 +67,23 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && GameManager.instance != null && GameManager.instance.gameStarted
-            && !GameManager.instance.gameOver)
+        var gm = GameManager.instance;
+        if (gm == null) return;
+
+        // If the game hasn't started yet, any movement key / Space / Enter starts it.
+        // This guarantees the robot can never be "stuck" on the menu without moving.
+        if (!gm.gameStarted && !gm.gameOver && !howPanel.activeSelf)
+        {
+            bool moving = Mathf.Abs(Input.GetAxis("Horizontal")) > 0.1f ||
+                          Mathf.Abs(Input.GetAxis("Vertical")) > 0.1f;
+            if (moving || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
+            {
+                StartGame();
+                return;
+            }
+        }
+
+        if (Input.GetKeyDown(KeyCode.Escape) && gm.gameStarted && !gm.gameOver)
         {
             TogglePause(!pausePanel.activeSelf);
         }
