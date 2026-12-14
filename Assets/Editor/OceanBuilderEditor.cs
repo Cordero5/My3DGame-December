@@ -29,7 +29,7 @@ public class OceanBuilderEditor
         // Same code + same seed as Play mode, so the baked scene always matches.
         OceanBuilder.BuildWorld(root.transform, new Vector2(60, 60), 15, 10);
 
-        Debug.Log("Ocean Saver hierarchy built! Select OceanRoot in the Hierarchy.");
+        Debug.Log("Ocean Saver hierarchy built (unified BuildWorld v2 - no material leaks)! Select OceanRoot in the Hierarchy.");
     }
 
     static void RegisterTags()
