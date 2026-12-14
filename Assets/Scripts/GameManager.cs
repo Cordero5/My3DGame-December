@@ -28,6 +28,22 @@ public class GameManager : MonoBehaviour
     public bool gameStarted = false;
     public bool gameOver = false;
 
+    [Header("Tasks")]
+    // Task 1: collect 10 within 3:00. Each later task adds 5 more trash and
+    // the clock runs faster. Failing a task costs one heart and restarts it.
+    public int currentTask = 1;
+    public int taskTarget = 10;
+    public int taskCollected = 0;
+    public int baseTrash = 10;
+    public int trashPerTask = 5;
+    public float baseTimeLimit = 180f;
+    public float timePerTaskReduction = 45f;  // each task's clock runs faster
+    public float minTimeLimit = 60f;
+
+    public int TargetForTask(int task) => baseTrash + trashPerTask * (task - 1);
+    public float TaskTimeLimit(int task) =>
+        Mathf.Max(minTimeLimit, baseTimeLimit - timePerTaskReduction * (task - 1));
+
     public UnityEvent<int, int, int> onScoreChanged;
     public UnityEvent<int, int> onProgressChanged;   // collected, total
     public UnityEvent<float> onTimerChanged;
@@ -36,6 +52,7 @@ public class GameManager : MonoBehaviour
     public UnityEvent<string> onCraftedChanged;      // status line for HUD/results
     public UnityEvent<bool> onGameOver;              // true = win
     public UnityEvent onAllRecycled;
+    public UnityEvent onTaskAdvanced;                // fired when a task is completed
 
     string[] tips =
     {
@@ -62,6 +79,7 @@ public class GameManager : MonoBehaviour
         if (onCraftedChanged == null) onCraftedChanged = new UnityEvent<string>();
         if (onAllRecycled == null) onAllRecycled = new UnityEvent();
         if (onGameOver == null) onGameOver = new UnityEvent<bool>();
+        if (onTaskAdvanced == null) onTaskAdvanced = new UnityEvent();
         timeRemaining = timeLimit;
     }
 
@@ -71,11 +89,8 @@ public class GameManager : MonoBehaviour
         timeRemaining -= Time.deltaTime;
         if (timeRemaining <= 0f)
         {
-            timeRemaining = 0f;
-            onTimerChanged?.Invoke(timeRemaining);
-            // The round only ends when the clock runs out. Win = cleaned all the trash that exists.
-            bool won = totalTrash > 0 && collectedCount >= totalTrash;
-            EndGame(won, won ? "All trash cleaned - Ocean saved!" : "Time's up!");
+            // The clock beat the task: lose a heart and restart the task's timer.
+            FailTask();
             return;
         }
         onTimerChanged?.Invoke(timeRemaining);
@@ -83,15 +98,101 @@ public class GameManager : MonoBehaviour
 
     public void StartGame()
     {
-        // Fall back to the real number of bottles in the scene if the total wasn't set at build time.
-        if (totalTrash <= 0)
-            totalTrash = GameObject.FindGameObjectsWithTag("Bottle").Length;
-        if (bottlesRemaining <= 0)
-            bottlesRemaining = totalTrash;
-
+        // Task 1: collect the base trash (10) within the base time limit (3:00).
+        // Start from a clean beach and spawn exactly the task's amount of trash.
+        ClearAllTrash();
+        currentTask = 1;
+        taskTarget = TargetForTask(currentTask);
+        taskCollected = 0;
+        SpawnTaskTrash(currentTask, taskTarget);
+        timeLimit = TaskTimeLimit(currentTask);
+        timeRemaining = timeLimit;
         gameStarted = true;
         gameOver = false;
-        ShowMessage("Clean the ocean! Collect trash and sort it!");
+        int m = Mathf.FloorToInt(timeLimit / 60f);
+        int s = Mathf.FloorToInt(timeLimit % 60f);
+        ShowMessage($"Task {currentTask}: collect {taskTarget} trash in {m}:{s:00}!");
+        onTimerChanged?.Invoke(timeRemaining);
+        onLivesChanged?.Invoke(lives);
+        onProgressChanged?.Invoke(taskCollected, taskTarget);
+    }
+
+    // A task's clock ran out: lose a heart and restart the SAME task from the
+    // beginning - same goal, same number of items, full timer.
+    void FailTask()
+    {
+        if (gameOver) return;
+        lives = Mathf.Max(0, lives - 1);
+        onLivesChanged?.Invoke(lives);
+        if (lives <= 0)
+        {
+            EndGame(false, $"Out of hearts on Task {currentTask}!");
+            return;
+        }
+        RestartTask();
+        ShowMessage($"Task {currentTask} failed - out of time! Heart lost ({lives} left), task restarted.");
+    }
+
+    // Task goal reached: move to the next task - the trash to collect grows by
+    // +5 and the clock runs faster.
+    void AdvanceTask()
+    {
+        if (gameOver) return;
+        currentTask++;
+        taskTarget = TargetForTask(currentTask);
+        RestartTask();
+        int m = Mathf.FloorToInt(timeRemaining / 60f);
+        int s = Mathf.FloorToInt(timeRemaining % 60f);
+        ShowMessage($"Task {currentTask}! Collect {taskTarget} in {m}:{s:00} - +{trashPerTask} trash, faster clock.");
+        onTaskAdvanced?.Invoke();
+    }
+
+    // Reset the beach to this task's goal: clear the old trash, spawn a fresh
+    // set of the task's target, and refill the timer.
+    void RestartTask()
+    {
+        ClearAllTrash();
+        taskCollected = 0;
+        SpawnTaskTrash(currentTask, taskTarget);
+        timeRemaining = TaskTimeLimit(currentTask);
+        onTimerChanged?.Invoke(timeRemaining);
+        onProgressChanged?.Invoke(taskCollected, taskTarget);
+    }
+
+    static void ClearAllTrash()
+    {
+        foreach (var b in FindObjectsOfType<Bottle>())
+            Destroy(b.gameObject);
+        totalTrash = 0;
+        bottlesRemaining = 0;
+
+        // Release any trash the robot is holding so the next task starts clean.
+        var player = FindFirstObjectByType<PlayerController>();
+        if (player != null) player.ClearCarried();
+    }
+
+    // Spawn `count` trash items at random beach spots, avoiding the player start
+    // and other trash. Deterministic per task so retries give the same layout.
+    void SpawnTaskTrash(int task, int count)
+    {
+        var root = transform.parent != null ? transform.parent : transform;
+        var rng = new System.Random(7919 * task);
+        int spawned = 0, guard = 0;
+        while (spawned < count && guard++ < 400)
+        {
+            float x = (float)(rng.NextDouble() * 52f - 26f);
+            float z = (float)(rng.NextDouble() * 52f - 26f);
+            if (Mathf.Abs(x) < 3f && Mathf.Abs(z) < 3f) continue;   // keep player start clear
+            bool tooClose = false;
+            foreach (var b in root.GetComponentsInChildren<Bottle>())
+                if (Vector3.Distance(new Vector3(x, 0f, z), b.transform.position) < 2.5f) { tooClose = true; break; }
+            if (tooClose) continue;
+            var t = OceanBuilder.BuildTrash(root, rng.Next(3));
+            t.transform.position = new Vector3(x, 0f, z);
+            spawned++;
+        }
+        totalTrash += spawned;
+        bottlesRemaining += spawned;
     }
 
     public void AddScore(WasteType type, int amount)
@@ -111,9 +212,12 @@ public class GameManager : MonoBehaviour
     {
         bottlesRemaining = Mathf.Max(0, bottlesRemaining - 1);
         collectedCount++;
+        taskCollected++;
         Debug.Log($"Cleaned: {collectedCount}");
-        onProgressChanged?.Invoke(collectedCount, totalTrash);
-        // No limit: cleaning keeps counting; the round ends only when the timer or lives run out.
+        onProgressChanged?.Invoke(taskCollected, taskTarget);
+        // Reaching this task's goal moves on to the next (harder) task.
+        if (taskCollected >= taskTarget)
+            AdvanceTask();
     }
 
     public void RegisterCrafted(WasteType type)

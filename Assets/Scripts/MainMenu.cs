@@ -37,13 +37,17 @@ public class MainMenu : MonoBehaviour
             "HOW TO PLAY\n\n" +
             "W A S D — Move\n" +
             "Walk into trash to pick it up with your hand.\n\n" +
+            "MISSIONS\n" +
+            "Task 1: collect 10 trash within 3:00.\n" +
+            "Each next task adds +5 trash and the clock runs faster!\n" +
+            "Fail a task = lose 1 heart, the task restarts from the beginning.\n" +
+            "Lose all 3 hearts and it's game over.\n\n" +
             "Sort it in the right bin:\n" +
             "Blue = Plastic    Green = Paper    Yellow = Metal\n\n" +
             "Or bring trash to the Crafting Station to REUSE it:\n" +
             "Plastic → Plant Pot    Paper → Recycled Paper\n" +
             "Metal → Metal Container\n\n" +
-            "Avoid rocks and coral — you have 3 lives!\n" +
-            "Clean all the trash before time runs out.\n\n" +
+            "Avoid rocks and coral — hitting them costs a heart too!\n\n" +
             "Esc — Pause", Color.white, new Vector2(0, 40), 28);
         MakeButton(howPanel.transform, "BACK", new Vector2(0, -300), font, () => ShowHow(false));
         howPanel.SetActive(false);
@@ -62,7 +66,7 @@ public class MainMenu : MonoBehaviour
         // HUD.Start may run after this; re-notify so timer/progress show the right values.
         if (GameManager.instance != null)
             GameManager.instance.onProgressChanged?.Invoke(
-                GameManager.instance.collectedCount, GameManager.instance.totalTrash);
+                GameManager.instance.taskCollected, GameManager.instance.taskTarget);
     }
 
     void Update()

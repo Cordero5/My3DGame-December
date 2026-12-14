@@ -67,7 +67,7 @@ public class HUD : MonoBehaviour
         gm.onGameOver.AddListener(ShowResults);
 
         UpdateScore(gm.plasticScore, gm.paperScore, gm.metalScore);
-        UpdateProgress(gm.collectedCount, gm.totalTrash);
+        UpdateProgress(gm.taskCollected, gm.taskTarget);
         UpdateTimer(gm.timeRemaining);
         UpdateLives(gm.lives);
         OnCrafted("");
@@ -171,7 +171,7 @@ public class HUD : MonoBehaviour
 
     void UpdateProgress(int cleaned, int total)
     {
-        progressText.text = $"Cleaned: {cleaned}";
+        progressText.text = $"Task {GameManager.instance.currentTask} · Cleaned: {cleaned} / {total}";
     }
 
     void UpdateTimer(float t)
@@ -202,15 +202,15 @@ public class HUD : MonoBehaviour
     void ShowResults(bool won)
     {
         var gm = GameManager.instance;
-        resultTitle.text = won ? "OCEAN SAVED!" : "MISSION FAILED";
+        resultTitle.text = won ? "OCEAN SAVED!" : "OUT OF HEARTS";
         resultTitle.color = won ? Color.yellow : new Color(1f, 0.4f, 0.4f);
         resultBody.text =
+            $"Tasks Completed: {gm.currentTask - 1}\n" +
             $"Final Score: {gm.TotalScore}\n" +
             $"Plastic: {gm.plasticScore}   Paper: {gm.paperScore}   Metal: {gm.metalScore}\n\n" +
-            $"Waste Cleaned: {gm.collectedCount} / {gm.totalTrash}\n" +
-            $"Correctly Recycled: {gm.collectedCount}\n" +
+            $"Waste Cleaned (total): {gm.collectedCount}\n" +
             $"Materials Reused:\n{gm.CraftedSummary()}\n\n" +
-            (won ? "Great job protecting the ocean!" : "Try again to save the ocean!");
+            (won ? "Great job protecting the ocean!" : "Out of hearts - try again to reach more tasks!");
         resultsPanel.SetActive(true);
 
         var cc = Camera.main;
