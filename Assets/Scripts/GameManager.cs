@@ -159,9 +159,10 @@ public class GameManager : MonoBehaviour
         onProgressChanged?.Invoke(taskCollected, taskTarget);
     }
 
-    static void ClearAllTrash()
+    void ClearAllTrash()
     {
-        foreach (var b in FindObjectsOfType<Bottle>())
+        var found = FindObjectsByType<Bottle>(FindObjectsSortMode.None);
+        foreach (var b in found)
             Destroy(b.gameObject);
         totalTrash = 0;
         bottlesRemaining = 0;
